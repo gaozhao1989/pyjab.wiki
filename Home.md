@@ -33,3 +33,6 @@ login_btn.get_screenshot_as_file("./screenshot.png")
 Check [Overview](https://github.com/gaozhao1989/pyjab/wiki#overview) and decide if pyjab is the right tool for you.
 
 You should continue on to [Getting Started]() to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
+
+# Getting Started
+on handling...
