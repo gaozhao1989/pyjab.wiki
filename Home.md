@@ -32,7 +32,20 @@ login_btn.get_screenshot_as_file("./screenshot.png")
 
 Check [Overview](https://github.com/gaozhao1989/pyjab/wiki#overview) and decide if pyjab is the right tool for you.
 
-You should continue on to [Getting Started]() to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
+You should continue on to [Getting Started](https://github.com/gaozhao1989/pyjab/wiki#getting-started) to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
 
 # Getting Started
-on handling...
+If you are new to pyjab, we have a few resources that can help you get up to speed right away.
+
+pyjab is only support by [python](https://www.python.org).
+
+pyjab supports automation of Java UI application through the use of [Java Access Bridge](https://docs.oracle.com/javase/accessbridge/2.0.2/toc.htm). 
+
+Offcial description from Oracle:
+> Java Access Bridge is a technology that exposes the Java Accessibility API in a Microsoft Windows DLL, enabling Java applications and applets that implement the Java Accessibility API to be visible to assistive technologies on Microsoft Windows systems. Java Accessibility API is part of Java Accessibility Utilities, which is a set of utility classes that help assistive technologies provide access to GUI toolkits that implement the Java Accessibility API.
+
+pyjab also integrate screenshot utils which provide by (Pillow)[https://github.com/python-pillow/Pillow], window, mouse and keyboard action by [pywin32](https://github.com/mhammond/pywin32).
+
+The pyjab framework merge them through a user-facing interface that enables run automation with Java GUI.
+
+...
