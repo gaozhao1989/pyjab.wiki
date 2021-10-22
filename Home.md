@@ -44,7 +44,7 @@ pyjab supports automation of Java UI application through the use of [Java Access
 Offcial description from Oracle:
 > Java Access Bridge is a technology that exposes the Java Accessibility API in a Microsoft Windows DLL, enabling Java applications and applets that implement the Java Accessibility API to be visible to assistive technologies on Microsoft Windows systems. Java Accessibility API is part of Java Accessibility Utilities, which is a set of utility classes that help assistive technologies provide access to GUI toolkits that implement the Java Accessibility API.
 
-pyjab also integrate screenshot utils which provide by (Pillow)[https://github.com/python-pillow/Pillow], window, mouse and keyboard action by [pywin32](https://github.com/mhammond/pywin32).
+pyjab also integrate screenshot utils which provide by [Pillow](https://github.com/python-pillow/Pillow), window, mouse and keyboard action by [pywin32](https://github.com/mhammond/pywin32).
 
 The pyjab framework merge them through a user-facing interface that enables run automation with Java GUI.
 
