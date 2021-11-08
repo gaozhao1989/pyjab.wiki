@@ -29,6 +29,6 @@ jabdriver.wait_until_element_exist(by=By.NAME, value="Dashboard")
 login_btn.get_screenshot_as_file("./screenshot.png")
 ```
 
-Check [Overview](https://github.com/gaozhao1989/pyjab/wiki#overview) and decide if pyjab is the right tool for you.
+Check [Overview](https://github.com/gaozhao1989/pyjab/wiki/1-Overview) and decide if pyjab is the right tool for you.
 
-You should continue on to [Getting Started](https://github.com/gaozhao1989/pyjab/wiki#getting-started) to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
+You should continue on to [Getting Started](https://github.com/gaozhao1989/pyjab/wiki/2-Getting-Started) to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
