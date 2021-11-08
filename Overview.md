@@ -1,6 +1,5 @@
 Welcome to the pyjab wiki!
 
-# Overview
 pyjab is a [python](https://www.python.org) implementation tool that enable and support the automation of Java UI application.
 
 It support emulate user interaction with Java UI application by [Java Access Bridge API](https://docs.oracle.com/javase/accessbridge/2.0.2/api.htm).
