@@ -48,4 +48,15 @@ pyjab also integrate screenshot utils which provide by [Pillow](https://github.c
 
 The pyjab framework merge them through a user-facing interface that enables run automation with Java GUI.
 
-...
+pyjab setup is very easy from the setup of [pip](https://pip.pypa.io/en/stable/). To use pyjab in your automation project you need to install the python3(3.8+) and the required package which pyjab depends on(this will auto installed by pip).
+
+Installing pyjab in with below steps:
+1. Open your command line
+2. Type with below command
+```
+pip install pyjab
+```
+After completing the setup, you can reference with the code snippet which shown at [Overview](https://github.com/gaozhao1989/pyjab/wiki#overview) in this docs. Then head to the [pyjab](https://github.com/gaozhao1989/pyjab/wiki#pyjab) to learn more about pyjab.
+
+# pyjab
+pyjab drives a Java GUI through [Java Access Bridge API](https://docs.oracle.com/javase/accessbridge/2.0.2/api.htm). learn more about it.
