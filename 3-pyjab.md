@@ -3,7 +3,7 @@ pyjab drives a Java GUI through [Java Access Bridge API](https://docs.oracle.com
 * [Java Access Bridge](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#java-access-bridge)
 * [Locating elements](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#locating-one-element)
 * [JABElement](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#jabelement)
-* [Keyboard]()
+* [Win32 API](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#win32-api)
 ***
 
 # Java Access Bridge
@@ -101,7 +101,7 @@ driver.find_element(By.NAME, "Login").request_focus()
 ```
 
 ## User Actions
-Simulates user action to JABElement
+Simulates user action to JABElement. Kindly remind we also provide win32 api to interact with JABEelement which like use mouse and keyboard event. If you meet problem with JAB internal func, try set parameter "simulate" to True in these functions.
 ```
 from pyjab.jabdriver import JABDriver
 
@@ -130,7 +130,7 @@ driver.find_element(By.NAME, "Login").send_text("text to input")
 ```
 
 ## States checking
-Returns whether the JABElement is contains a specific states or not
+Returns whether the JABElement is contains a specific states or not.
 ```
 from pyjab.jabdriver import JABDriver
 
@@ -155,4 +155,33 @@ element.is_selected()
 
 # is editable
 element.is_editable()
+```
+
+# Win32 API
+pyjab involved [pywin32](https://github.com/mhammond/pywin32) to support Windows APIs to control to application.
+
+## Keyboard Action
+Simulate keyboard type for specific text.
+```
+Win32utils()._send_keys("abc")
+```
+
+## Mouse Action
+Simulate mouse click event.
+```
+# need specific position of x and y on screen
+Win32utils()._click_mouse(x=1,y=1)
+```
+
+## Clipboard
+Use system clipboard. A common usage scenario is input none ascii characters.
+```
+# get text from clipboard
+Win32utils()._get_clipboard()
+
+# set text to clipboard
+Win32utils()._set_clipboard("abc")
+
+# empty current clipboard
+Win32utils()._empty_clipboard()
 ```
