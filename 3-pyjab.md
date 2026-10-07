@@ -1,187 +1,300 @@
-pyjab drives a Java GUI through [Java Access Bridge API](https://docs.oracle.com/javase/accessbridge/2.0.2/api.htm). learn more about it.
-***
-* [Java Access Bridge](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#java-access-bridge)
-* [Locating elements](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#locating-one-element)
-* [JABElement](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#jabelement)
-* [Win32 API](https://github.com/gaozhao1989/pyjab/wiki/3-pyjab/#win32-api)
-***
+# pyjab
 
-# Java Access Bridge
-The Official description from Oracle:
->Java Access Bridge is a technology that exposes the Java Accessibility API in a Microsoft Windows DLL, enabling Java applications and applets that implement the Java Accessibility API to be visible to assistive technologies on Microsoft Windows systems. Java Accessibility API is part of Java Accessibility Utilities, which is a set of utility classes that help assistive technologies provide access to GUI toolkits that implement the Java Accessibility API.
+The API guide.
 
->In order for existing assistive technologies available on Microsoft Windows systems to provide access to Java applications, they need some way to communicate with Java Accessibility Utilities. Java Access Bridge supports this communication.
+**Contents**
 
->An assistive technology application running on Microsoft Windows (for example a screen reader) communicates with Java Access Bridge DLLs, which in turn communicates with the Java Virtual Machine through Java Access Bridge Java libraries. These Java libraries communicate with Java Accessibility Utilities. Java Accessibility Utilities collects information about what is happening in the Java application, which it forwards to the screen reader through Java Access Bridge.
+* [JABDriver](#jabdriver)
+* [Locators](#locators)
+* [Locating an element](#locating-an-element)
+* [JABElement](#jabelement)
+* [The `simulate` parameter](#the-simulate-parameter)
+* [Tables](#tables)
+* [Windows and screenshots](#windows-and-screenshots)
+* [Limitations](#limitations)
 
-pyjab use Java Access Bridge technology to simulate user action like: click, select, input, etc. implement automation on Java application.
+---
 
-# Locating one element
-## Locating one element 
+# JABDriver
 
-One of the most fundamental techniques to learn when using JABDriver is how to find elements on the page. JABDriver offers a number of built-in selector types, amongst them finding an element by its NAME attribute:
-```
-driver.find_element(By.NAME, "cancel")
-```
-As seen in the example, locating elements in JABDriver is done on the JABDriver instance object. The findElement(By) method returns another fundamental object type, the JABElement.
+`JABDriver` binds to a running Java application and is the entry point for
+everything else.
 
-JABDriver represents the Java application window
-JABElement represents a particular DOM node (a control, e.g. a button or input field, etc.)
-Once you have a reference to a jab element that’s been “found”, you can narrow the scope of your search by using the same call on that object instance:
-```
-frame_main = driver.find_element(By.NAME, "main")
-cancel_btn = frame_main.find_elements_by_name("cancel")
-```
-You can do this because both the JABDriver and JABbElement types implement the AccessibleContext interface.
-
-Consequently, the By interface used above also supports a number of additional locator strategies. A nested lookup might not be the most effective cheese location strategy since it requires two separate commands to be issued to the Java application; first searching the tree for an element with NAME “ main”, then a search for “ cancel” in a narrowed context.
-
-## Locating multiple elements
-It is possible that the document we are working with may turn out to have an ordered list of the item we like the best:
-```
-list
-|
-|-list item[name="item1"]
-|-list item[name="item2"]
-|-list item[name="item3"]
-|-...
-```
-Since more item is undisputably better, and it would be cumbersome to have to retrieve each of the items individually, a superior technique for retrieving item is to make use of the pluralized version find_elements(By). This method returns a collection of jabelements. If only one element is found, it will still return a collection (of one element). If no element matches the locator, an empty list will be returned.
-```
-list_items = driver.find_elements_by_role("list item")
-```
-
-## Element selection strategies
-There are eight different built-in element location strategies in JABDriver:
-| Locator | Description |
-|---------|-------------|
-| name | Locates element whose NAME attribute matches the search value |
-| role | Locates element whose ROLE_EN_US attribute matches the search value |
-| states | Locates element whose STATES_EN_US attribute matches the search value |
-| object_depth | Locates element whose OBJECT_DEPTH attribute matches the search value |
-| children_count | Locates element whose CHILDREN_COUNT attribute matches the search value |
-| index_in_parent | Locates element whose INDEX_IN_PARENT attribute matches the search value |
-| xpath | Locates elements matching an XPATH expression |
-
-# JABElement
-JABElement represents a tree element. JABElements can be found by searching from the document root using a JABDriver instance, or by searching under another JABElement.
-
-JABDriver API provides built-in methods to find the JABElements which are based on different properties like name, role, states, object_depth, children_count, children_count, index_in_parent and xpath.
-
-## Find Element
-It is used to find an element and returns a first matching single JABElement reference, that can be used for future element actions
-```
+```python
 from pyjab.jabdriver import JABDriver
 
-driver = JABDriver("java app window title")
-
-# Find a JABElement button by element name "Login"
-login_btn = driver.find_element(By.NAME, "Login")
+driver = JABDriver(title="My Application")
 ```
 
-## Find Elements 
-Similar to ‘find_element’, but returns a list of matching JABElement. To use a particular JABElement from the list, you need to loop over the list of elements to perform action on selected element.
-```
-from pyjab.jabdriver import JABDriver
+| Argument | Meaning |
+|---|---|
+| `title` | Window title to bind to. Matched with `fnmatch`, so wildcards work. |
+| `file_path` | Optional. Launch this application first. `.jnlp` goes through `javaws`; anything else is executed directly. **Blocks until the process exits.** |
+| `bridge_dll` | Optional. Explicit path to `WindowsAccessBridge-XX.dll`. |
+| `hwnd` | Optional. Bind by window handle instead of title. |
+| `vmid` / `accessible_context` | Optional. Bind to an already-known accessibility context. |
+| `timeout` | Seconds to wait for the window to appear. Defaults to 30. |
 
-driver = JABDriver("java app window title")
+You need `title`, or `hwnd`, or both `vmid` and `accessible_context`. Passing
+`file_path` without `title` will launch the application but not bind to it.
 
-# Find all elements by element role "push button"
-btns = driver.find_elements(By.ROLE, "push button")
-```
+As a context manager, leaving the block terminates the bound Java process:
 
-## Request Focus
-Request focus for a JABElement.
-```
-from pyjab.jabdriver import JABDriver
-
-driver = JABDriver("java app window title")
-
-driver.find_element(By.NAME, "Login").request_focus()
+```python
+with JABDriver(title="My Application") as driver:
+    ...
 ```
 
-## User Actions
-Simulates user action to JABElement. Kindly remind we also provide win32 api to interact with JABEelement which like use mouse and keyboard event. If you meet problem with JAB internal func, try set parameter "simulate" to True in these functions.
-```
-from pyjab.jabdriver import JABDriver
+## Locators
 
-driver = JABDriver("java app window title")
+Every `find_element_by_*` takes a locator value, and there is a generic form for
+when you want to choose the strategy at runtime.
 
-# click action
-driver.find_element(By.NAME, "Login").click()
+| `By` strategy | Attribute | Example |
+|---|---|---|
+| `By.NAME` | accessible name | `find_element_by_name("Login")` |
+| `By.DESCRIPTION` | accessible description | `find_element_by_description("Signs you in")` |
+| `By.ROLE` | role | `find_element_by_role("push button")` |
+| `By.STATES` | states, comma separated | `find_element(by=By.STATES, value="enabled,visible,showing")` |
+| `By.OBJECT_DEPTH` | depth in the tree | `find_element_by_object_depth(2)` |
+| `By.CHILDREN_COUNT` | number of children | `find_element_by_children_count(0)` |
+| `By.INDEX_IN_PARENT` | position among siblings | `find_element_by_index_in_parent(3)` |
+| `By.XPATH` | pyjab's XPath-like syntax | `find_element_by_xpath("//push button[@name=contains('OK')]")` |
 
-# clear text for a field
-driver.find_element(By.NAME, "Login").clear()
+```python
+from pyjab.common.by import By
 
-# scroll a scroll bar to top or bottom
-driver.find_element(By.ROLE, "scroll bar").scroll()
-
-# slide a slider to top or bottom
-driver.find_element(By.ROLE, "slider").slider()
-
-# select a item from selector
-driver.find_element(By.NAME, "selector").select("item2")
-
-# expand a tree
-driver.find_element(By.ROLE, "tree").expand()
-
-# send text to a text field
-driver.find_element(By.NAME, "Login").send_text("text to input")
+driver.find_element(By.NAME, "Login")          # generic form
+driver.find_elements_by_role("push button")     # every match, not just the first
 ```
 
-## States checking
-Returns whether the JABElement is contains a specific states or not.
-```
-from pyjab.jabdriver import JABDriver
+## Locating an element
 
-driver = JABDriver("java app window title")
+**This is the part people get stuck on.** Read it before filing an issue.
 
-element = driver.find_element(By.NAME, "Login")
+You write locators for the **accessible name, role, description or state** of a
+control — the information a screen reader would announce, which is frequently
+*not* the same as the visible label.
 
-# is checked
-element.is_checked()
+### Use Access Bridge Explorer
 
-# is enabled 
-element.is_enabled()
+Install [Access Bridge Explorer](https://github.com/google/access-bridge-explorer).
+It shows the accessibility tree of any Java application, and every node displays
+exactly the fields pyjab exposes: `name`, `description`, `role`, `states`,
+`indexInParent`, `bounds`, `childrenCount`, `objectDepth`.
 
-# is visible
-element.is_visible()
+Whatever you see there is what you pass to `find_element_by_*`. This removes all
+the guesswork, and it is also how you tell whether a control is reachable at all
+— if Access Bridge Explorer cannot see it, neither can pyjab.
 
-# is showing
-element.is_showing()
+### Choosing a strategy
 
-# is selected
-element.is_selected()
+```python
+# The control has a name -- the common case.
+driver.find_element_by_name("Submit")
 
-# is editable
-element.is_editable()
-```
+# No useful name, but a distinctive role.
+driver.find_element_by_role("push button")
 
-# Win32 API
-pyjab involved [pywin32](https://github.com/mhammond/pywin32) to support Windows APIs to control to application.
+# Several controls share a role; narrow by state.
+driver.find_element(By.STATES, "enabled,focusable,visible,showing")
 
-## Keyboard Action
-Simulate keyboard type for specific text.
-```
-Win32utils()._send_keys("abc")
-```
+# Neither name nor useful role: fall back to position.
+driver.find_element_by_index_in_parent(3)
 
-## Mouse Action
-Simulate mouse click event.
-```
-# need specific position of x and y on screen
-Win32utils()._click_mouse(x=1,y=1)
+# Complex hierarchies.
+driver.find_element_by_xpath("//internal frame[@name='FRM-999']")
+driver.find_element_by_xpath("//push button[@name=contains('OK')]")
 ```
 
-## Clipboard
-Use system clipboard. A common usage scenario is input none ascii characters.
-```
-# get text from clipboard
-Win32utils()._get_clipboard()
+When you cannot find a control, enumerate what is there before guessing:
 
-# set text to clipboard
-Win32utils()._set_clipboard("abc")
-
-# empty current clipboard
-Win32utils()._empty_clipboard()
+```python
+for element in driver.find_elements_by_role("push button"):
+    print(repr(element.name), element.role, element.index_in_parent)
 ```
+
+### XPath syntax
+
+pyjab's XPath support is its own, not a full XPath implementation. It supports:
+
+```
+//panel                          any panel, anywhere
+//internal frame/panel           a panel that is a child of an internal frame
+//push button[@name='OK']         exact name
+//push button[@name=contains('OK')]
+//text[@states='enabled,visible']
+//panel[@indexinparent=3]
+//panel[@objectdepth=7]
+//panel[@childrencount=2]
+```
+
+Also understood: `@description`, `@role`, `@states`, `contains()`, `and`
+between predicates, and `[n]` positional predicates. Axes (`/` vs `//`,
+`.`/`..`), comparisons such as `[@indexinparent > 10]`, and union (`|`) are
+**not** supported.
+
+## JABElement
+
+`find_element_*` returns a `JABElement`.
+
+### Reading properties
+
+```python
+element.name                       # accessible name
+element.description                # accessible description
+element.role                       # 'push button', 'text', 'table', ...
+element.role_en_us                 # localised role
+element.states                     # 'enabled,focusable,visible,showing'
+element.states_en_us
+element.bounds                     # {'x': .., 'y': .., 'width': .., 'height': ..}
+element.object_depth
+element.index_in_parent
+element.children_count
+element.text                       # text content, when the element exposes AccessibleText
+element.table                      # {'row_count': .., 'column_count': ..}, for tables
+element.size                       # {'width': .., 'height': ..}
+
+element.accessible_component       # which accessibility interfaces this element has
+element.accessible_action
+element.accessible_selection
+element.accessible_text
+```
+
+### State checks
+
+```python
+element.is_enabled
+element.is_visible
+element.is_showing
+element.is_checked
+element.is_selected
+element.is_editable
+```
+
+### Acting on an element
+
+```python
+element.click()
+element.click(simulate=True)       # see below
+element.send_text("hello")
+element.clear()
+element.select("Option A")         # combo boxes, lists, tabs
+element.expand()
+element.scroll(to_bottom=True)
+element.slide(to_bottom=True)
+element.spin("3")                  # spinners
+element.get_selected_element()
+```
+
+### Searching inside an element
+
+Anything you can do from the driver, you can do from an element — the search is
+then restricted to that element's subtree, which is considerably faster:
+
+```python
+panel = driver.find_element_by_name("OrderPanel")
+button = panel.find_element_by_name("Submit")
+```
+
+### Screenshots
+
+```python
+driver.get_screenshot_as_file("window.png")
+driver.get_screenshot_as_png()
+driver.get_screenshot_as_base64()
+
+element.get_screenshot_as_file("element.png")
+```
+
+## The `simulate` parameter
+
+Most interaction methods accept `simulate=`. The two modes have genuinely
+different trade-offs, and getting this wrong is a common source of confusion.
+
+**`simulate=False` (the default)** drives the control through the Java Access
+Bridge accessibility action API. It works even when the element reports invalid
+bounds, and it does not need the window in the foreground. This is the safer
+default.
+
+**`simulate=True`** moves the real mouse cursor to the centre of the element and
+clicks. Use it when the accessibility action does nothing — some custom or
+third-party components only respond to real input.
+
+Be aware that `simulate=True`:
+
+* brings the target window to the foreground, so the machine cannot be used for
+  anything else;
+* **fails in a non-interactive session** — a CI agent running as a Windows
+  service cannot call `SetForegroundWindow`, and you will see
+  `pywintypes.error: (0, 'SetForegroundWindow', ...)`;
+* cannot work when `element.bounds` is `-1` for any coordinate, because there is
+  no point to click.
+
+Rule of thumb: start with the default, and only reach for `simulate=True` when
+the accessibility action is ignored.
+
+## Tables
+
+Java tables are reached through the accessibility selection API, not by clicking
+cells — cells frequently report `bounds = -1`.
+
+```python
+table = driver.find_element_by_role("table")
+
+info = table.table                  # {'row_count': .., 'column_count': ..}
+cell = table.get_cell(row=2, column=1)
+print(cell.text)
+```
+
+**Rows scrolled out of view are not readable.** They are not in the
+accessibility tree, and trying to reach them can destabilise the target
+application. Scroll the table so the row is visible, then query again.
+
+## Windows and screenshots
+
+```python
+driver.hwnd
+driver.pid
+driver.vmid
+driver.title
+driver.get_window_size()
+driver.set_window_size(1280, 800)
+driver.get_window_position()
+driver.set_window_position(0, 0)
+driver.maximize_window()
+driver.minimize_window()
+driver.get_version_info()           # Java Access Bridge version information
+driver.root_element                 # the root JABElement of the window
+driver.get_focused_element()        # the currently focused element, or None
+```
+
+## Limitations
+
+pyjab can only see what Java Access Bridge exposes. The following are **not**
+supported, and no client-side work will change that:
+
+* **Canvas-drawn interfaces.** If a component paints its own widgets onto a
+  `Canvas`, there is nothing in the accessibility tree to find. Access Bridge
+  Explorer will show the canvas with no children.
+* **Java applets, or Java embedded in a browser or Electron shell.** These run in
+  a process that does not expose the bridge to the desktop.
+* **Components that do not implement the accessibility interfaces.**
+* **Off-screen table rows** — see [Tables](#tables).
+
+Always check Access Bridge Explorer first. If it cannot see it, pyjab cannot
+either.
+
+## Known rough edges
+
+These are tracked, and are the honest answer to "why is this slow / missing":
+
+* **Locating elements in large windows is slow.** Every lookup walks the
+  accessibility tree from the root and each node costs a cross-process call. A
+  window with a large table can take tens of seconds for a failed lookup.
+  Narrowing the search root with an element-level `find_element_*` helps.
+* **No double-click or right-click API yet.** Two quick `click()` calls, or
+  `win32api.mouse_event`, are the workarounds.
+* **DPI scaling.** On a display at 125% or 150%, `simulate=True` can miss
+  because logical and physical coordinates differ.
+* **XPath coverage** is the subset listed above.

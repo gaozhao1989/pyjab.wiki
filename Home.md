@@ -1,34 +1,47 @@
-Welcome to the pyjab wiki!
+# pyjab
 
-pyjab is a [python](https://www.python.org) implementation tool that enable and support the automation of Java UI application.
+Python implementation for Java application UI automation with
+[Java Access Bridge](https://docs.oracle.com/javase/accessbridge/2.0.2/toc.htm).
 
-It support emulate user interaction with Java UI application by [Java Access Bridge API](https://docs.oracle.com/javase/accessbridge/2.0.2/api.htm).
+pyjab drives **Java desktop applications** (Swing / AWT / JavaFX) on Windows with
+a Selenium-like API. It reads the application's accessibility tree through Java
+Access Bridge, so it can find controls, read their text, fill forms, click
+buttons and read tables **without the target application exposing any API of its
+own**.
 
-This project is created by personal interest, the source code freely available for anyone to use, enjoy, and improve.
+## Where to start
 
-And this project is only support for Windows(7/10).
+| Page | What it covers |
+|---|---|
+| [1. Overview](1-Overview) | What pyjab is, and whether it fits your problem |
+| [2. Getting Started](2-Getting-Started) | Installation, prerequisites, your first script |
+| [3. pyjab](3-pyjab) | The API guide: locators, elements, actions, tables |
+| [4. Support Packages](4-Support-Packages) | What pyjab depends on |
+| [5. About this documentation](5-About-this-documentation) | How these pages are maintained |
+| [6. Troubleshooting](6-Troubleshooting) | The problems people actually hit |
+| [7. Changelog](7-Changelog) | What changed in each release |
 
-Sources code reference from [NVDA](https://github.com/nvaccess/nvda).
+## At a glance
 
-Here is one of the simplest instructions you can make:
-```
+```python
+from pyjab.common.by import By
 from pyjab.jabdriver import JABDriver
 
-# Create a JABDriver object.
-jabdriver = JABDriver("java app window title")
-
-# Find a JABElement by element name
-login_btn = jabdriver.find_element_by_name("Login")
-
-# Click a JABElement
-login_btn.click()
-
-# Some other examples.
-jabdriver.find_element_by_xpath("//push button[@name=contains('OK')]")
-jabdriver.wait_until_element_exist(by=By.NAME, value="Dashboard")
-login_btn.get_screenshot_as_file("./screenshot.png")
+with JABDriver(title="My Application") as driver:
+    driver.find_element_by_name("Login").click()
+    dashboard = driver.wait_until_element_exist(By.NAME, "Dashboard", timeout=30)
+    print(dashboard.name, dashboard.role)
 ```
 
-Check [Overview](https://github.com/gaozhao1989/pyjab/wiki/1-Overview) and decide if pyjab is the right tool for you.
+* **Platform:** Windows only.
+* **Requires:** a JDK (or standalone Java Access Bridge), and Java Access Bridge
+  enabled for the target application. pyjab enables it for you on first use.
+* **Does not require:** any change to the target application. pyjab never
+  restarts it, injects into it, or needs its source.
+* **Licence:** GPLv2. See [1. Overview](1-Overview) for what that means if you
+  plan to ship a product that bundles pyjab.
 
-You should continue on to [Getting Started](https://github.com/gaozhao1989/pyjab/wiki/2-Getting-Started) to understand how you can install pyjab and successfully use it as a test automation tool, and scaling simple tests like this to run in large.
+## Project
+
+* Source, issues and releases: <https://github.com/gaozhao1989/pyjab>
+* Package: <https://pypi.org/project/pyjab/>
