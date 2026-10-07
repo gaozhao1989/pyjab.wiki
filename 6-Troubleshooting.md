@@ -152,25 +152,40 @@ for them anyway is what destabilises the application.
 
 ## Lookups are slow, or CPU is high while waiting
 
-Every `find_element_*` walks the accessibility tree from the root, and each node
-costs a cross-process call. On a window with a large table a failed lookup can
-take tens of seconds.
+Every `find_element_*` walks part of the accessibility tree, and each node it
+touches costs a cross-process call to the JVM. On a window with a large table
+that adds up.
 
-Two things help today:
+**Since 1.4.0, a locator's path decides how much of the tree is walked.** A node
+on the path is only searched for inside the node before it, so a path that names
+the levels you care about costs about as many calls as the path is long, however
+big the window is. Writing the path out *does* make it faster now; before 1.4.0
+it did not, which is why older advice says otherwise.
 
-1. **Narrow the search root.** Find a stable ancestor once and search under it:
+What still costs time:
 
-   ```python
-   panel = driver.find_element_by_name("OrderPanel")
-   button = panel.find_element_by_name("Submit")     # subtree only
-   ```
+* **A locator that can match anywhere.** `//push button` means "any push button
+  in the window", so pyjab has to look until it finds one. If the window has a
+  table with a few thousand cells and the button comes after it, those cells are
+  visited first. Name the levels (`//panel[@name='Order']/push button`) and only
+  that subtree is searched.
+* **A locator issued from a child element without a leading `.`.** `//x` is
+  absolute — it searches the whole window — even when you call it on a child.
+  Use `.//x` to search under that element only.
+* **Hand-rolled polling.** `wait_until_element_exist()` backs off between
+  attempts; a `try/except` loop around `find_element_by_xpath` does not, and
+  every failed attempt is another walk.
 
-2. **Do not poll by hand.** `wait_until_element_exist()` backs off between
-   attempts; a `try/except` loop around `find_element_by_xpath` does not, and
-   every failed attempt is a full traversal.
+```python
+# Searches the whole window for a push button, however deep it is.
+driver.find_element_by_xpath("//push button")
 
-Writing out the full XPath path does **not** make it faster — pyjab does not yet
-use the path to prune the traversal.
+# Searches only under the panel that matched, which is what prunes the walk.
+driver.find_element_by_xpath("//panel[@name='Order']/push button")
+
+# Relative to the element it is called on, and nowhere else.
+panel.find_element_by_xpath(".//push button")
+```
 
 ---
 
@@ -187,29 +202,23 @@ aware, or use the default `simulate=False` and avoid coordinates entirely.
 
 ## Double-click and right-click
 
-There is no `click(double=True)` or context-click API yet.
+Both have their own methods now:
 
 ```python
-# Double-click: two calls, close together.
-element.click()
-element.click()
+element.double_click()
+element.context_click()      # right button, e.g. to open a context menu
 ```
 
-That is unreliable if the two clicks straddle the system double-click interval.
-For a real double-click you need valid bounds and the window in the foreground:
+They always move the mouse, because Java Access Bridge exposes no accessibility
+action for either — so unlike `click()` there is no non-simulated form, and the
+element has to report usable bounds. A table cell reports `-1` for those and
+raises `JABException` saying so, rather than moving the cursor into the corner of
+the display.
 
-```python
-import win32api, win32con
-
-bounds = element.bounds
-if bounds["width"] > 0 and bounds["height"] > 0:
-    x = bounds["x"] + bounds["width"] // 2
-    y = bounds["y"] + bounds["height"] // 2
-    win32api.SetCursorPos((x, y))
-    for _ in range(2):
-        win32api.mouse_event(win32con.MOUSEEVENTF_LEFTDOWN, 0, 0)
-        win32api.mouse_event(win32con.MOUSEEVENTF_LEFTUP, 0, 0)
-```
+`double_click()` asks Windows for the configured double-click interval and puts
+the two clicks inside it, which is what the older two-`click()` workaround got
+wrong: those calls were only a double-click if they happened to land close
+together.
 
 ---
 
