@@ -162,12 +162,49 @@ Predicates are applied **in order**, so the two orders ask different questions:
 //panel[2][@name='OK']     # the second panel child, if it happens to be named OK
 ```
 
+**Comparisons.** `=`, `!=`, `<`, `<=`, `>` and `>=` all work:
+
+```python
+//panel[@indexinparent > 9]        # numeric: p10 and p11, not p9
+//panel[@role != 'panel']
+//panel[@indexinparent>=2 and @indexinparent<5]
+```
+
+An attribute the element reports as an integer is compared **numerically**, so
+`[@indexinparent > 9]` finds index 10 rather than putting `"10"` before `"9"`.
+Everything else is compared as a **string**, which is what XPath does with strings —
+`[@name < 'p2']` is lexicographic, and `p10` sorts before `p2`. `contains()` remains
+available with `=` only.
+
+**Unions.** `|` searches both sides:
+
+```python
+//push button | //label
+//internal frame[@name='A'] | //internal frame[@name='B']
+```
+
+`find_elements_by_xpath` returns each match **once** — XPath defines a node-set as
+having no duplicates — and `find_element_by_xpath` takes the **first branch that
+matches**, tried in the order written. That is not the same as "first in document
+order", which is what XPath would say for a set; it is what a first-match API can
+honestly offer, so it is stated rather than implied.
+
+**The parent axis.** `..` steps up one level, and a step after it is a child of the
+result, as in XPath:
+
+```python
+//label/..                 # the parent of every label
+//label/../panel           # the panel children of each of those parents
+//panel/../..              # two levels up
+```
+
+A result is never returned twice. XPath defines a node-set as having **no
+duplicates**, and `//panel/..` reaches the same parent once per child.
+
 `[0]`, `[position()=2]` and `[last()]` are rejected with a parse error — the first
-because positions are 1-based, the others because they need an expression evaluator.
-Going the other way — `..` for the parent — is **not** supported, and neither are
-comparisons such as `[@indexinparent > 10]` or unions (`|`). Those are rejected
-rather than answered, which is the point: a locator that cannot work should say so,
-not report that the element is missing.
+because positions are 1-based, the others because they need an expression evaluator,
+and are rejected rather than answered: a locator that cannot work should say so, not
+report that the element is missing.
 
 ## JABElement
 
