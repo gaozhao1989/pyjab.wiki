@@ -344,6 +344,42 @@ Every element a search returns is yours to release with `release_jabelement`. Th
 is the exception, because the driver holds it for its lifetime — which is part of why
 the search does not hand it back.
 
+### Reading a whole subtree
+
+`walk()` gives you a bounded view of everything under an element:
+
+```python
+tree = element.walk(max_depth=2, limit=200)
+for depth, item in tree:
+    print("  " * depth, item["role"], repr(item["name"]))
+
+if tree.truncated:
+    print("(partial: the first", len(tree), "only)")
+```
+
+Each `item` is a plain dict — `role`, `name`, `description`, `index_in_parent`,
+`children_count`, `object_depth`, `states`, `bounds` — which is the set a locator can
+match on, so `as_record()` gives you exactly what you need to write one.
+
+**Nothing you receive holds a reference.** The walk releases each JAB reference before
+yielding the next, so there is nothing to release and nothing to leak. That is why it
+yields dicts rather than `JABElement`s, and it is the reason to prefer it over
+`get_children()` recursion in your own code.
+
+**Check `truncated` before believing you saw the whole tree.** A walk that hit `limit` and
+one that genuinely ends there produce the same records; only the walk knows which
+happened. Acting on a half-read window that looked complete is the failure this exists to
+prevent:
+
+| attribute | meaning |
+|---|---|
+| `truncated` | a limit stopped it — **this is the one to check** |
+| `limit_hit` | `limit` was reached |
+| `max_depth_hit` | a node was not descended into because of `max_depth`. **Not** truncation: a walk asked for two levels and given two levels did what it was asked |
+
+`max_depth=0` yields only the immediate children. The order is **depth-first**: a node is
+followed by its own subtree, which is what a caller rendering a tree needs.
+
 ### Screenshots
 
 ```python
@@ -499,6 +535,57 @@ scrollable ancestor; a table whose cells report `-1` cannot be scrolled this way
 and the accessibility action path is the only option — see
 [Selecting](#selecting).
 
+
+## Threads
+
+**Java Access Bridge is COM based, and its events are delivered to the thread that called
+`Windows_run()`.** That thread has to service its own message queue, and pyjab does that
+for you — `pump_messages()` is called at every lookup. **Single-threaded use needs nothing
+from you.**
+
+The rule matters when you introduce a thread of your own:
+
+> **Create the driver on the thread that will use it, and use it only from that thread.**
+
+`MsgWaitForMultipleObjects` and every other message-queue call operate on the **calling**
+thread's queue. So a pump running on a different thread from the one making JAB calls does
+nothing for those calls — and running the pump on a background thread while calling JAB
+from the main one is the single easiest mistake to make here.
+
+**What it looks like when it is wrong.** Not an exception. A window or dialog that opens
+*after* you started is simply never seen: `wait_java_window_by_title` times out, or a
+lookup finds nothing where a control plainly is. This is the bug 1.3.0 fixed, and the
+reason the pump now runs on every lookup rather than only while waiting for the first
+window.
+
+### If you need a worker thread
+
+Make one thread own the driver, the pump and every JAB call, and hand work to it:
+
+```python
+# Sketch: the shape, not a recipe.
+def own_the_bridge(work: "queue.Queue") -> None:
+    driver = JABDriver(title="My App")      # created on THIS thread
+    try:
+        while True:
+            job = work.get()
+            if job is None:
+                return
+            driver.win32utils.pump_messages()   # the supported way to keep events arriving
+            job(driver)
+    finally:
+        driver.__exit__(None, None, None)
+
+# Every other thread submits a callable and waits for its result. It never touches
+# `driver` itself.
+```
+
+`Win32Utils.pump_messages()` is public, is non-blocking, and is cheap when the queue is
+empty. Calling it **from the owning thread** is the supported way to keep events arriving
+between calls; there is nothing else to enable.
+
+**Do not** build a driver on one thread and call it from another. It appears to work —
+until a window opens later and is never found.
 
 ## Windows and screenshots
 
