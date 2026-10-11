@@ -387,17 +387,13 @@ driver.get_screenshot_as_file("window.png")   # writes a PNG, returns None
 
 png = driver.get_screenshot_as_png()          # the PNG bytes
 b64 = driver.get_screenshot_as_base64()       # the same bytes, base64
-
-image = driver.get_screenshot()               # a Pillow Image
 ```
 
-All four work on an element as well, cropping to that element:
+All three work on an element as well, cropping to that element:
 
 ```python
 element.get_screenshot_as_file("element.png")
-element.get_screenshot_as_png()
-element.get_screenshot_as_base64()
-element.get_screenshot()
+png = element.get_screenshot_as_png()
 ```
 
 The names and the return types are Selenium's, so the usual embedding works:
@@ -406,8 +402,26 @@ The names and the return types are Selenium's, so the usual embedding works:
 html = f'<img src="data:image/png;base64,{driver.get_screenshot_as_base64()}">'
 ```
 
+**No third-party package is involved.** The pixels come from GDI and the PNG is written
+with `zlib`, so `pip install pyjab` brings no imaging library.
+
+!!! warning "`get_screenshot()` is deprecated"
+    It returned a Pillow `Image`, and Pillow is no longer installed by default. It still
+    works if you have Pillow (`pip install pyjab[pillow]`) and warns when called; it is
+    **removed in 2.0.0**. Use `get_screenshot_as_png()` and the example below.
+
+If you want an image object rather than bytes, that is one line on your side, with the
+imaging library of your choice:
+
+```python
+from io import BytesIO
+from PIL import Image
+
+image = Image.open(BytesIO(driver.get_screenshot_as_png()))
+```
+
 One difference to know about: **`get_screenshot_as_file()` returns `None`, not
-`True`/`False`.** Pillow raises if the file cannot be written, so a failure is an
+`True`/`False`.** An `OSError` is raised if the file cannot be written, so a failure is an
 exception rather than a value you have to remember to check.
 
 ## The `simulate` parameter
@@ -535,6 +549,138 @@ scrollable ancestor; a table whose cells report `-1` cannot be scrolled this way
 and the accessibility action path is the only option — see
 [Selecting](#selecting).
 
+
+## Counting children
+
+**There are two answers, and they are both right.**
+
+| | where it comes from | what it is |
+|---|---|---|
+| `children_count` | the accessibility context info | the **total**, visible or not |
+| `visible_children_count` | `getVisibleChildrenCount` | the **visible** ones |
+
+So for an element with hidden children:
+
+```python
+element.children_count            # e.g. 5
+element.visible_children_count    # e.g. 2
+len(list(element.walk()))         # 5 -- a walk uses children_count, not the visible count
+```
+
+**`walk()` does not use `visible_children_count`.** It iterates `children_count` and
+`getAccessibleChildFromContext`, so it yields hidden children too. An earlier version of
+this page said a walk steps through the visible ones; that was wrong, and it was wrong in
+the docstring as well.
+
+If a walk was cut short, that is `JABTree.truncated` — a different question from this one.
+
+`as_record()` carries **only `children_count`**, deliberately: it is the record a walk
+produces for every node, and the visible count is a second bridge call per node. Ask for the
+property when you need it.
+
+`visible_children_count` returns **whatever the bridge returned, including `0`**, and does
+not raise. `getVisibleChildrenCount` has no sentinel to detect a refusal with: measured on a
+real JVM (#191), a childless element and a refused call both come back as `0` -- never the
+`-1` the JAB header documents. So a zero here means "none visible" **or** "could not read
+them", and this call cannot tell those apart.
+
+**The readable signal is `children_count`, not this one.** It comes from
+`getAccessibleContextInfo`, whose failure check is live, so if the context info could not be
+read, `children_count` raises before you get here; if it could be read, a `0` from
+`visible_children_count` is the truth. Ask `children_count` when you need to tell "no
+children" from "could not read the children".
+
+## Bringing a window forward
+
+```python
+if driver.focus():
+    driver.send_keys("alt+y")
+```
+
+`focus()` returns **whether the window is the foreground window afterwards** — not whether
+the call was made. `SetForegroundWindow` returns nothing useful and `pywin32` raises rather
+than reporting a status, so the state left behind is the only honest answer.
+
+**`False` is a normal result, and nothing raises.** Windows refuses foreground activation
+from a service session, so a caller that does not need the window in front does not have to
+care about the answer. Every interactive method — `click()`, `send_text()`, the screenshots —
+already brings the window forward as a side effect, so this is for the case that has none:
+**sending a shortcut**, which goes wherever the focus happens to be.
+
+A window that is already in front costs nothing: no keystroke is sent, because taking the
+foreground means sending a space bar to whatever currently has focus.
+
+## Shortcuts
+
+`send_text()` types text, one character at a time, so it cannot express a modifier chord —
+`send_text("alt+y")` types `a`, `l`, `t`, `+`, `y`. Shortcuts have their own method:
+
+```python
+driver.send_keys("alt+y")
+element.send_keys("ctrl+shift+s")
+Win32Utils().send_keys("ctrl+alt+del")
+```
+
+The named keys are **held together** and then released in the same order. Names are the ones
+the key table uses and are **case-insensitive**: `ctrl`, `alt`, `shift`, `tab`, `enter`,
+`escape`, `spacebar`, the arrow keys, a single letter or digit, and about a hundred more.
+
+**An unknown name raises, naming it.** This is the one place in pyjab where a wrong answer
+does something *irreversible* to somebody else's application, so a chord that cannot be
+interpreted says which name it did not recognise rather than pressing part of it.
+
+!!! note "It sends to whatever has the keyboard focus"
+    Nothing is focused first and no control is clicked — clicking to focus a window would
+    also activate the control under the pointer, and avoiding that is usually the reason to
+    use a shortcut at all. If the window you mean has lost focus, the chord goes to whatever
+    has it.
+
+## Attaching, listing, and letting go
+
+`JABDriver` binds to **one** window and holds it. Two things follow, and both are here
+because callers kept needing them.
+
+### Which windows are there?
+
+```python
+import pyjab
+
+for window in pyjab.list_java_windows():
+    print(window["title"], hex(window["hwnd"]), window["pid"])
+```
+
+Every top-level window the bridge recognises as Java, as dicts with `hwnd`, `title` and
+`pid`. It **does not bind anything** — the windows are left exactly as they were — so it is
+the thing to call *before* you know which one you want.
+
+`pid` is `None` when it cannot be read: a window can close between being listed and being
+asked about, and that is a race rather than an error.
+
+This is defined on the package (`pyjab.list_java_windows`) and needs the bridge like
+everything else, so it works on Windows only — but `import pyjab` stays harmless everywhere
+and only *calling* it raises the sentence about Windows.
+
+### Letting go of a window without ending it
+
+`JABDriver` is a context manager, and leaving the `with` block sends `SIGTERM` to the
+application. That is right for an application you launched and wrong for one you attached
+to:
+
+```python
+driver = JABDriver(title="Some App")   # attaches; does not launch
+try:
+    ...
+finally:
+    driver.detach()                    # the application keeps running
+```
+
+`detach()` releases the reference the driver holds and forgets the window, the JVM id and
+the pid. **Forgetting the pid is what makes the following exit harmless** — so calling
+`detach()` and then leaving a `with` block does not kill anything. It is idempotent, and
+safe on a driver whose construction failed before it bound a window.
+
+What it does **not** do is unload the bridge. That is process-wide, several drivers may
+share it, and arming it is not something pyjab undoes.
 
 ## Threads
 

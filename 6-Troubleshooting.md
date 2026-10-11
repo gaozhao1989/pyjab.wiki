@@ -8,6 +8,19 @@ fixing.
 
 ---
 
+### An application that bundles its own JRE
+
+Some applications ship their own private Java runtime, in a directory no install-location
+search would find. pyjab now handles that: since the application is **running**, it asks the
+processes that own windows where their JVM is, and looks for the bridge DLL beside it.
+
+That is also the **correct** DLL to use, not merely a convenient one. The client DLL pairs
+with the bridge inside the target JVM, and a mismatched pair fails in the least helpful way
+available — it looks exactly like pyjab not being able to see your window.
+
+If it still cannot be found, `JAB_HOME` or an explicit `bridge_dll=` remains the answer, and
+the error message lists every directory that was searched.
+
 ## `FileNotFoundError: Java Access Bridge DLL ... could not be located`
 
 pyjab could not find `WindowsAccessBridge-64.dll`.
@@ -253,12 +266,36 @@ panel.find_element_by_xpath(".//push button")
 
 ## Clicks miss on a high-DPI display
 
-On a display at 125% or 150% scaling, Java Access Bridge reports logical
-coordinates while the mouse API expects physical ones. pyjab does not convert
-between them yet, so `simulate=True` can land in the wrong place.
+On a display at 125% or 150% scaling, Java Access Bridge reports the **target's** coordinates
+while the mouse API expects **the caller's** physical ones. A caller that is itself DPI aware
+has its mouse coordinates taken as physical, so the two stop agreeing and `simulate=True`
+lands in the wrong place.
 
-Workarounds: run at 100% scaling, mark the target application as per-monitor DPI
-aware, or use the default `simulate=False` and avoid coordinates entirely.
+**pyjab converts between them.** `pyjab.common.win32utils.physical_point` is applied at every
+site that moves the real mouse, so `element.click(simulate=True)` works from an aware thread
+against an unaware target — which is the case that failed before.
+
+If a click still misses, it is not this, and the usual causes are in the sections around this
+one: the window is not where the coordinates say, or the element moved between the lookup and
+the click.
+
+### What is verified, and what is not
+
+**Verified on a real 150% display**, by hand. `tools/verify_dpi.py` reproduces the fault and
+shows both halves of it — as an unaware caller the click at the JAB position lands, as an
+aware caller it does not and the position scaled by the display scale does. A run at 125% and
+two at 150% are archived on issue #169.
+
+**It cannot be automated on a hosted runner**, and that is measured rather than assumed: the
+runner's display is 96 DPI, and setting the per-user `LogPixels` value to 144 has no effect
+without a logoff that a hosted runner cannot perform.
+
+**One combination is unmeasured**: an **aware target** against an unaware caller. The
+arithmetic is unit tested and there has been no display to try it on. If you have one and it
+misbehaves, that is the case to report.
+
+The four awareness combinations are unit tested; `tools/verify_dpi.py --ui-scale` runs against
+a JVM that scales its own layout, which is a **different** situation and is not a test of this.
 
 ---
 
@@ -281,6 +318,42 @@ the display.
 the two clicks inside it, which is what the older two-`click()` workaround got
 wrong: those calls were only a double-click if they happened to land close
 together.
+
+---
+
+## `RuntimeError: HWND:... is not Java Window` or `TimeoutError: no java window found by title` on a JavaFX application
+
+**If the target application is JavaFX, pyjab cannot drive it, and no option or
+workaround changes that.** JavaFX on Windows publishes its accessibility through **UI
+Automation** directly, not through Java Access Bridge, so JAB does not recognise a
+JavaFX window as a Java window at all. Both entry points refuse it, each with its own
+message:
+
+* `JABDriver(hwnd=...)` raises `RuntimeError: HWND:<number> is not Java Window, please check!`
+* `JABDriver(title=...)` never binds, and times out with
+  `TimeoutError: no java window found by title '<title>'`
+
+Neither is a configuration problem: it is not the DLL, not `jabswitch`, not the JDK
+version and not a 32/64-bit mismatch.
+
+Measured 2026-10-11 on a hosted Windows runner, against a JavaFX window whose contents
+were known (11 controls and four table cells):
+
+| | Swing (the control) | JavaFX |
+|---|---|---|
+| `isJavaWindow` | `True` | **`False`** |
+| elements pyjab walks | **614** | **not reached** — no binding, so no tree |
+| elements UI Automation finds inside it | — | **68** |
+
+The UI Automation count is not a truncated client: the same client enumerated **180**
+elements across the desktop and finished. The Swing control in the same run is what
+makes this about JavaFX rather than about the machine.
+
+**What to use instead:** a UI Automation client — `uiautomation`, FlaUI, or
+WinAppDriver. See [issue #227](https://github.com/gaozhao1989/pyjab/issues/227) for the
+measurement. Note that this is a different failure from *The elements I need are not
+there at all* below: there the window binds and some nodes are missing; here the window
+is not a JAB window at all.
 
 ---
 
