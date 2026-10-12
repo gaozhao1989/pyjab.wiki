@@ -14,6 +14,7 @@ and is also shown on the GitHub release page for each version.
 
 | Version | What it was about |
 |---|---|
+| **1.12.0** | `pyjab.common.actorscheduler` is gone — a `@singleton` with one public method and **zero callers**, deprecated since 1.3.0, which 1.3.0 itself replaced with the message pump everything uses now. `import pyjab.common.actorscheduler` stops working; nothing that drives pyjab through its public interface is affected. The release that removed it is also the one that made *nothing local reach the public record* a checked fact rather than a habit: the local-file guard now asserts a path is **not tracked** (an ignore rule does not stop `git add -f`, and four internal notes had gone in that way), and a new guard fails on a path that is local or secret by shape — an `.env`, a key file, a working-environment config — or on a home path, token or private key pasted into any tracked file. |
 | **1.11.1** | The README claimed JavaFX, and **JavaFX was never supported**. JavaFX on Windows publishes its accessibility through UI Automation directly, not through Java Access Bridge, so JAB does not see a JavaFX window at all — measured: `isJavaWindow` returns `False`, neither `JABDriver(hwnd=…)` nor `JABDriver(title=…)` can bind it, and the equivalent Swing window walked 614 elements in the same run. The claim is gone from the README, the overview and the troubleshooting page, and the two errors a JavaFX user actually sees are now documented (#227). |
 | **1.11.0** | `send_keys()` for modifier chords, `focus()` for bringing a window forward and reporting whether it worked, and `visible_children_count()` — which is not the number `walk()` yields, because a walk includes hidden children. Five measured JAB calls now raise on failure instead of returning a value to check. |
 | **1.10.0** | `pyjab.list_java_windows()` — every Java window the bridge can see, which a caller previously could not find out at all — and `JABDriver.detach()`. `Logger` no longer configures the host's root logger; it adds a `NullHandler` to pyjab's own. |
@@ -36,6 +37,16 @@ and is also shown on the GitHub release page for each version.
 | 1.1.7 | Last release of the original series (May 2022). |
 
 ## Notable upgrade notes
+
+### Upgrading to 1.12.0
+
+* **The `actorscheduler` module has been removed.** It held a `@singleton` class,
+  `ActorScheduler`, with one public method — `new_actor(name, actor)` — and **nothing in
+  pyjab ever called it**. The message pump it used to drive was replaced in 1.3.0, whose
+  notes said so; this is the removal that deprecation promised. The import path
+  ``pyjab.common.actorscheduler`` no longer works. Nothing needs to move: if you were
+  calling `Win32Utils.pump_messages()` — which is what pyjab itself does — nothing
+  changes. See issue #244.
 
 ### Upgrading to 1.7.0
 
@@ -65,8 +76,8 @@ GPL's terms, that reason is gone as of 1.6.0. Nothing in the API changed.
 * `Win32Utils.setup_msg_pump()` has been removed. It was an internal generator
   used to drive the message pump; use `Win32Utils.pump_messages()` if you were
   calling it directly.
-* `pyjab.common.actorscheduler.ActorScheduler` is deprecated and unused. It is
-  still importable, but nothing in pyjab uses it.
+* `ActorScheduler` is deprecated and unused. It is no longer importable as of 1.12.0;
+  nothing in pyjab ever used it.
 * `wait_until_element_exist()` takes a new `poll_interval` argument and now
   sleeps between attempts instead of spinning.
 
